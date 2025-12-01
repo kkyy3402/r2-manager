@@ -6,6 +6,7 @@ import sys
 import os
 import zipfile
 import tempfile
+import subprocess
 from pathlib import Path
 from datetime import datetime
 from typing import Optional
@@ -1227,10 +1228,45 @@ class MainWindow(QMainWindow):
     def on_item_double_clicked(self, item: QTreeWidgetItem, column: int):
         """Handle double-click on item."""
         data = item.data(0, Qt.ItemDataRole.UserRole)
-        if data and data['type'] == 'folder':
+        if not data:
+            return
+        
+        if data['type'] == 'folder':
             self.path_history.append(self.current_path)
             self.current_path = data['key']
             self.refresh_view()
+        elif data['type'] == 'file':
+            self.download_and_open_file(data)
+    
+    def download_and_open_file(self, file_data: dict):
+        """Download file to temp directory and open it."""
+        if not self.r2_client:
+            return
+        
+        self.status_bar.showMessage(f"Downloading {file_data['name']}...")
+        QApplication.processEvents()
+        
+        # Create temp file with original extension
+        temp_dir = tempfile.gettempdir()
+        local_path = os.path.join(temp_dir, file_data['name'])
+        
+        success, message = self.r2_client.download_file(file_data['key'], local_path)
+        
+        if success:
+            self.status_bar.showMessage(f"Opening {file_data['name']}...")
+            try:
+                # Open file with default application
+                if sys.platform == 'darwin':  # macOS
+                    subprocess.run(['open', local_path], check=True)
+                elif sys.platform == 'win32':  # Windows
+                    os.startfile(local_path)
+                else:  # Linux
+                    subprocess.run(['xdg-open', local_path], check=True)
+                self.status_bar.showMessage(f"Opened {file_data['name']}")
+            except Exception as e:
+                QMessageBox.warning(self, "Error", f"Failed to open file: {str(e)}")
+        else:
+            QMessageBox.warning(self, "Download Error", message)
     
     def go_back(self):
         """Go to previous directory."""
