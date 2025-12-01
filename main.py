@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
     QToolBar, QSizePolicy, QInputDialog, QProgressBar, QHeaderView
 )
 from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSize, QTimer, QRectF
-from PyQt6.QtGui import QIcon, QAction, QFont, QColor, QPalette, QPainter, QPen
+from PyQt6.QtGui import QIcon, QAction, QFont, QColor, QPalette, QPainter, QPen, QShortcut, QKeySequence
 
 from db_manager import ConnectionDB
 from r2_client import R2Client
@@ -517,6 +517,10 @@ class MainWindow(QMainWindow):
         
         # Enable drag and drop
         self.setAcceptDrops(True)
+        
+        # Setup keyboard shortcuts
+        close_shortcut = QShortcut(QKeySequence("Ctrl+W"), self)
+        close_shortcut.activated.connect(self.close)
     
     def closeEvent(self, event):
         """Handle close event with confirmation dialog."""
@@ -534,9 +538,9 @@ class MainWindow(QMainWindow):
             event.ignore()
     
     def setup_ui(self):
-        self.setWindowTitle("R2 Client - Cloudflare R2 Storage Manager")
-        self.setWindowIcon(QIcon("icon.png"))
-        self.setMinimumSize(1100, 700)
+        self.setWindowTitle("Cloudflare R2 Storage Manager")
+        self.setWindowIcon(QIcon("assets/icon.png"))
+        self.setMinimumSize(1100, 700)  
         self.showMaximized()
         
         # Central widget
