@@ -1,4 +1,4 @@
-# R3 Manager - Cloudflare R2 Storage Client
+# R2 Client - Cloudflare R2 Storage Client
 
 A modern PyQt6-based desktop application for managing Cloudflare R2 Storage buckets.
 

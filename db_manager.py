@@ -20,6 +20,15 @@ class ConnectionDB:
     def _init_db(self):
         """Initialize the database schema."""
         with sqlite3.connect(self.db_path) as conn:
+            # Check if public_domain column exists (migration)
+            cursor = conn.cursor()
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='connections'")
+            if cursor.fetchone():
+                cursor.execute("PRAGMA table_info(connections)")
+                columns = [info[1] for info in cursor.fetchall()]
+                if 'public_domain' not in columns:
+                    cursor.execute("ALTER TABLE connections ADD COLUMN public_domain TEXT")
+            
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS connections (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -29,6 +38,7 @@ class ConnectionDB:
                     secret_access_key TEXT NOT NULL,
                     bucket_name TEXT NOT NULL,
                     endpoint_url TEXT,
+                    public_domain TEXT,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     last_used TIMESTAMP
                 )
@@ -37,22 +47,23 @@ class ConnectionDB:
     
     def save_connection(self, name: str, account_id: str, access_key_id: str, 
                         secret_access_key: str, bucket_name: str, 
-                        endpoint_url: str = None) -> int:
+                        endpoint_url: str = None, public_domain: str = None) -> int:
         """Save a new connection or update existing one."""
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
             cursor.execute("""
                 INSERT INTO connections (name, account_id, access_key_id, 
-                    secret_access_key, bucket_name, endpoint_url)
-                VALUES (?, ?, ?, ?, ?, ?)
+                    secret_access_key, bucket_name, endpoint_url, public_domain)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(name) DO UPDATE SET
                     account_id = excluded.account_id,
                     access_key_id = excluded.access_key_id,
                     secret_access_key = excluded.secret_access_key,
                     bucket_name = excluded.bucket_name,
-                    endpoint_url = excluded.endpoint_url
+                    endpoint_url = excluded.endpoint_url,
+                    public_domain = excluded.public_domain
             """, (name, account_id, access_key_id, secret_access_key, 
-                  bucket_name, endpoint_url))
+                  bucket_name, endpoint_url, public_domain))
             conn.commit()
             return cursor.lastrowid
     

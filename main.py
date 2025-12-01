@@ -1,6 +1,6 @@
 """
-R3 Manager - Cloudflare R2 Storage Manager
-A PyQt6-based client for managing Cloudflare R2 Storage.
+# R2 Client - Cloudflare R2 Storage Manager
+# A PyQt6-based client for managing Cloudflare R2 Storage.
 """
 import sys
 import os
@@ -17,8 +17,8 @@ from PyQt6.QtWidgets import (
     QFileDialog, QProgressDialog, QMenu, QComboBox, QStatusBar,
     QToolBar, QSizePolicy, QInputDialog, QProgressBar, QHeaderView
 )
-from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSize
-from PyQt6.QtGui import QIcon, QAction, QFont, QColor, QPalette
+from PyQt6.QtCore import Qt, QThread, pyqtSignal, QSize, QTimer, QRectF
+from PyQt6.QtGui import QIcon, QAction, QFont, QColor, QPalette, QPainter, QPen
 
 from db_manager import ConnectionDB
 from r2_client import R2Client
@@ -26,213 +26,247 @@ from r2_client import R2Client
 
 # Windows Classic Style - Grayscale
 STYLE = """
+/* Global Reset & Font */
 * {
-    font-family: "Helvetica Neue", Arial;
+    font-family: "Segoe UI", "Roboto", "Helvetica Neue", "Arial", sans-serif;
     font-size: 13px;
+    color: #333333;
+    outline: none;
 }
 
-QMainWindow, QWidget, QDialog, QMessageBox, QInputDialog, QProgressDialog {
-    background-color: #F0F0F0;
-    color: #000000;
+/* Main Window & Dialogs */
+QMainWindow, QDialog {
+    background-color: #FFFFFF;
 }
 
+QWidget {
+    background-color: transparent;
+}
+
+/* Sidebar */
 QFrame#sidebar {
-    background-color: #E0E0E0;
-    border-right: 1px solid #CCCCCC;
+    background-color: #F3F3F3;
+    border-right: 1px solid #E5E5E5;
 }
 
+/* Typography */
 QLabel#title {
-    font-size: 15px;
-    font-weight: bold;
-    color: #000000;
-    padding: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #333333;
+    text-transform: uppercase;
+    padding: 12px 0;
 }
 
 QLabel#sectionTitle {
     font-size: 11px;
-    font-weight: bold;
-    color: #666666;
+    font-weight: 600;
+    color: #616161;
+    text-transform: uppercase;
+    margin-top: 16px;
+    margin-bottom: 8px;
 }
 
+/* Input Fields */
 QLineEdit, QComboBox {
     background-color: #FFFFFF;
-    border: 1px solid #999999;
-    padding: 6px 10px;
-    color: #000000;
+    border: 1px solid #CECECE;
+    border-radius: 2px;
+    padding: 4px 8px;
+    color: #333333;
+    selection-background-color: #007ACC;
+    selection-color: #FFFFFF;
 }
 
-QLineEdit:focus, QComboBox:hover {
-    border-color: #000000;
+QLineEdit:focus, QComboBox:focus {
+    border: 1px solid #007ACC;
 }
 
-QLineEdit:disabled {
-    background-color: #E0E0E0;
-    color: #999999;
+QLineEdit:disabled, QComboBox:disabled {
+    background-color: #F3F3F3;
+    color: #888888;
+    border-color: #E5E5E5;
 }
 
+/* Buttons */
 QPushButton {
-    background-color: #E0E0E0;
-    color: #000000;
-    border: 1px solid #999999;
-    padding: 6px 14px;
-    font-weight: 500;
+    background-color: #E5E5E5;
+    color: #333333;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    padding: 6px 12px;
+    font-weight: 400;
 }
 
 QPushButton:hover {
     background-color: #D0D0D0;
-    border-color: #666666;
 }
 
 QPushButton:pressed {
-    background-color: #C0C0C0;
+    background-color: #B0B0B0;
 }
 
 QPushButton:disabled {
-    background-color: #F0F0F0;
-    color: #999999;
-    border-color: #CCCCCC;
+    background-color: #F3F3F3;
+    color: #AAAAAA;
 }
 
-QPushButton#secondary {
-    background-color: #FFFFFF;
-    color: #000000;
-    border: 1px solid #999999;
+/* Primary Action Button (Connect, Save) */
+QPushButton#success {
+    background-color: #007ACC;
+    color: #FFFFFF;
 }
 
-QPushButton#secondary:hover {
-    background-color: #F0F0F0;
+QPushButton#success:hover {
+    background-color: #0062A3;
 }
 
+QPushButton#success:pressed {
+    background-color: #005A9E;
+}
+
+/* Danger Button (Delete) */
 QPushButton#danger {
-    background-color: #E0E0E0;
-    color: #CC0000;
-    border: 1px solid #999999;
+    background-color: #E5E5E5;
+    color: #333333;
 }
 
 QPushButton#danger:hover {
-    background-color: #D0D0D0;
+    background-color: #CE1126;
+    color: #FFFFFF;
 }
 
-QPushButton#success {
-    background-color: #E0E0E0;
-    color: #000000;
-    border: 1px solid #999999;
+/* Secondary/Ghost Button */
+QPushButton#secondary {
+    background-color: transparent;
+    color: #424242;
 }
 
-QComboBox::drop-down {
-    border: none;
-    width: 20px;
+QPushButton#secondary:hover {
+    background-color: #E5E5E5;
+    color: #333333;
 }
 
-QComboBox QAbstractItemView {
-    background-color: #FFFFFF;
-    border: 1px solid #999999;
-    selection-background-color: #0078D7;
-    selection-color: #FFFFFF;
-}
-
+/* Tree/List Widget */
 QTreeWidget {
     background-color: #FFFFFF;
-    border: 1px solid #999999;
-    outline: none;
+    border: none;
+    padding: 0;
 }
 
 QTreeWidget::item {
-    padding: 4px 4px;
+    padding: 4px;
+    border-radius: 0;
+    margin: 0;
 }
 
 QTreeWidget::item:hover {
-    background-color: #E8E8E8;
+    background-color: #F0F0F0;
 }
 
 QTreeWidget::item:selected {
-    background-color: #0078D7;
+    background-color: #E4F0F5;
+    color: #333333;
+    border: 1px solid #007ACC;
+}
+
+QTreeWidget::item:selected:active {
+    background-color: #007ACC;
     color: #FFFFFF;
 }
 
 QHeaderView::section {
-    background-color: #F0F0F0;
-    color: #000000;
-    padding: 6px 8px;
+    background-color: #FFFFFF;
+    color: #616161;
+    padding: 4px 8px;
     border: none;
-    border-right: 1px solid #CCCCCC;
-    border-bottom: 1px solid #CCCCCC;
-    font-weight: 500;
+    border-bottom: 1px solid #E5E5E5;
+    font-weight: 600;
+    font-size: 12px;
 }
 
-QHeaderView::section:hover {
-    background-color: #E0E0E0;
-}
-
+/* Scrollbars */
 QScrollBar:vertical {
-    background-color: #F0F0F0;
-    width: 14px;
-    border-left: 1px solid #CCCCCC;
+    background-color: transparent;
+    width: 10px;
+    margin: 0;
 }
 
 QScrollBar::handle:vertical {
-    background-color: #C0C0C0;
-    min-height: 30px;
-    margin: 1px;
+    background-color: #C1C1C1;
+    min-height: 20px;
+    border-radius: 5px;
+    margin: 2px;
 }
 
 QScrollBar::handle:vertical:hover {
-    background-color: #A0A0A0;
+    background-color: #A8A8A8;
 }
 
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
-QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
-    height: 0; width: 0;
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0;
 }
 
 QScrollBar:horizontal {
-    background-color: #F0F0F0;
-    height: 14px;
-    border-top: 1px solid #CCCCCC;
+    background-color: transparent;
+    height: 10px;
+    margin: 0;
 }
 
 QScrollBar::handle:horizontal {
-    background-color: #C0C0C0;
-    min-width: 30px;
-    margin: 1px;
+    background-color: #C1C1C1;
+    min-width: 20px;
+    border-radius: 5px;
+    margin: 2px;
 }
 
+QScrollBar::handle:horizontal:hover {
+    background-color: #A8A8A8;
+}
+
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
+    height: 0;
+}
+
+/* Status Bar */
 QStatusBar {
-    background-color: #F0F0F0;
-    color: #666666;
-    border-top: 1px solid #CCCCCC;
+    background-color: #007ACC;
+    color: #FFFFFF;
 }
 
+/* Menus */
 QMenu {
     background-color: #FFFFFF;
-    border: 1px solid #999999;
+    border: 1px solid #E5E5E5;
+    padding: 4px 0;
 }
 
 QMenu::item {
-    padding: 6px 30px 6px 20px;
-    color: #000000;
+    padding: 6px 24px 6px 12px;
+    color: #333333;
 }
 
 QMenu::item:selected {
-    background-color: #0078D7;
+    background-color: #007ACC;
     color: #FFFFFF;
 }
 
 QMenu::separator {
     height: 1px;
-    background-color: #CCCCCC;
+    background-color: #E5E5E5;
     margin: 4px 0;
 }
 
+/* Progress Bar */
 QProgressBar {
-    background-color: #FFFFFF;
-    border: 1px solid #999999;
-    height: 16px;
+    background-color: #E5E5E5;
+    border: none;
+    height: 4px;
     text-align: center;
 }
 
 QProgressBar::chunk {
-    background-color: #0078D7;
+    background-color: #007ACC;
 }
 """
 
@@ -268,6 +302,79 @@ class WorkerThread(QThread):
             self.finished.emit(False, str(e))
 
 
+class LoadingDialog(QDialog):
+    """Custom loading dialog with spinner."""
+    def __init__(self, parent=None, message="Loading..."):
+        super().__init__(parent)
+        self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setModal(True)
+        
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 20)
+        
+        # Container widget with white background and shadow
+        container = QWidget()
+        container.setStyleSheet("""
+            QWidget {
+                background-color: white;
+                border-radius: 8px;
+                border: 1px solid #E5E5E5;
+            }
+        """)
+        container_layout = QVBoxLayout(container)
+        
+        # Spinner widget
+        self.spinner = SpinnerWidget()
+        container_layout.addWidget(self.spinner, 0, Qt.AlignmentFlag.AlignCenter)
+        
+        # Message label
+        self.label = QLabel(message)
+        self.label.setStyleSheet("color: #333333; font-weight: 500; margin-top: 10px;")
+        self.label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        container_layout.addWidget(self.label)
+        
+        layout.addWidget(container)
+        self.adjustSize()
+
+    def set_message(self, message):
+        self.label.setText(message)
+
+
+class SpinnerWidget(QWidget):
+    """Widget that draws a rotating spinner."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setFixedSize(40, 40)
+        self.angle = 0
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.rotate)
+        self.timer.start(50)  # Update every 50ms
+
+    def rotate(self):
+        self.angle = (self.angle + 30) % 360
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        
+        width = self.width()
+        height = self.height()
+        
+        painter.translate(width / 2, height / 2)
+        painter.rotate(self.angle)
+        
+        pen = QPen(QColor("#007ACC"))
+        pen.setWidth(4)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        
+        # Draw arc
+        rect = QRectF(-15, -15, 30, 30)
+        painter.drawArc(rect, 0, 270 * 16)  # 270 degrees
+
+
 class ConnectionDialog(QDialog):
     """Dialog for creating/editing connections."""
     
@@ -281,8 +388,8 @@ class ConnectionDialog(QDialog):
         self.setMinimumWidth(450)
         
         layout = QVBoxLayout(self)
-        layout.setSpacing(15)
-        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(20)
+        layout.setContentsMargins(24, 24, 24, 24)
         
         # Title
         title = QLabel("Connection Settings")
@@ -317,6 +424,10 @@ class ConnectionDialog(QDialog):
         self.endpoint_input = QLineEdit()
         self.endpoint_input.setPlaceholderText("Optional: Custom endpoint URL")
         form_layout.addRow("Endpoint URL:", self.endpoint_input)
+
+        self.public_domain_input = QLineEdit()
+        self.public_domain_input.setPlaceholderText("Optional: e.g. pub-xxx.r2.dev")
+        form_layout.addRow("Public Domain:", self.public_domain_input)
         
         layout.addLayout(form_layout)
         
@@ -328,6 +439,7 @@ class ConnectionDialog(QDialog):
             self.secret_key_input.setText(self.connection.get('secret_access_key', ''))
             self.bucket_input.setText(self.connection.get('bucket_name', ''))
             self.endpoint_input.setText(self.connection.get('endpoint_url', '') or '')
+            self.public_domain_input.setText(self.connection.get('public_domain', '') or '')
         
         # Buttons
         button_layout = QHBoxLayout()
@@ -377,7 +489,8 @@ class ConnectionDialog(QDialog):
             'access_key_id': self.access_key_input.text(),
             'secret_access_key': self.secret_key_input.text(),
             'bucket_name': self.bucket_input.text(),
-            'endpoint_url': self.endpoint_input.text() or None
+            'endpoint_url': self.endpoint_input.text() or None,
+            'public_domain': self.public_domain_input.text() or None
         }
 
 
@@ -420,8 +533,10 @@ class MainWindow(QMainWindow):
             event.ignore()
     
     def setup_ui(self):
-        self.setWindowTitle("R3 Manager - Cloudflare R2 Storage Client")
+        self.setWindowTitle("R2 Client - Cloudflare R2 Storage Manager")
+        self.setWindowIcon(QIcon("icon.png"))
         self.setMinimumSize(1100, 700)
+        self.showMaximized()
         
         # Central widget
         central_widget = QWidget()
@@ -436,11 +551,11 @@ class MainWindow(QMainWindow):
         sidebar.setObjectName("sidebar")
         sidebar.setFixedWidth(300)
         sidebar_layout = QVBoxLayout(sidebar)
-        sidebar_layout.setContentsMargins(15, 15, 15, 15)
-        sidebar_layout.setSpacing(10)
+        sidebar_layout.setContentsMargins(24, 24, 24, 24)
+        sidebar_layout.setSpacing(16)
         
         # Logo/Title
-        title = QLabel("🗄️ R3 Manager")
+        title = QLabel("☁️ R2 Client")
         title.setObjectName("title")
         sidebar_layout.addWidget(title)
         
@@ -462,7 +577,7 @@ class MainWindow(QMainWindow):
         conn_btn_layout.addWidget(self.new_conn_btn)
         
         self.edit_conn_btn = QPushButton("✏️ Edit")
-        self.edit_conn_btn.setObjectName("secondary")
+        # self.edit_conn_btn.setObjectName("secondary")  <-- Removed to match New button style
         self.edit_conn_btn.clicked.connect(self.edit_connection)
         conn_btn_layout.addWidget(self.edit_conn_btn)
         
@@ -482,7 +597,7 @@ class MainWindow(QMainWindow):
         sidebar_layout.addStretch()
         
         # Info section
-        info_text = QLabel("R3 Manager v1.0")
+        info_text = QLabel("R2 Client v1.0")
         info_text.setStyleSheet("color: #666666; font-size: 11px;")
         sidebar_layout.addWidget(info_text)
         
@@ -491,12 +606,12 @@ class MainWindow(QMainWindow):
         # Main content area
         content = QWidget()
         content_layout = QVBoxLayout(content)
-        content_layout.setContentsMargins(15, 15, 15, 15)
-        content_layout.setSpacing(10)
+        content_layout.setContentsMargins(24, 24, 24, 24)
+        content_layout.setSpacing(16)
         
         # Search bar and filter
         search_layout = QHBoxLayout()
-        search_layout.setSpacing(8)
+        search_layout.setSpacing(12)
         
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("파일 검색...")
@@ -507,14 +622,14 @@ class MainWindow(QMainWindow):
         self.search_btn = QPushButton("🔍 검색")
         self.search_btn.clicked.connect(self.do_search)
         self.search_btn.setEnabled(False)
-        self.search_btn.setFixedWidth(90)
+        # self.search_btn.setFixedWidth(90)  <-- Removed fixed width
         search_layout.addWidget(self.search_btn)
         
         self.clear_search_btn = QPushButton("✖ Clear")
         self.clear_search_btn.setObjectName("secondary")
         self.clear_search_btn.clicked.connect(self.clear_search)
         self.clear_search_btn.setEnabled(False)
-        self.clear_search_btn.setFixedWidth(90)
+        # self.clear_search_btn.setFixedWidth(90) <-- Removed fixed width
         search_layout.addWidget(self.clear_search_btn)
         
         # Filter/Sort dropdown
@@ -539,7 +654,7 @@ class MainWindow(QMainWindow):
         
         # Path navigation
         nav_layout = QHBoxLayout()
-        nav_layout.setSpacing(8)
+        nav_layout.setSpacing(12)
         
         self.back_btn = QPushButton("◀")
         self.back_btn.setFixedWidth(40)
@@ -596,11 +711,12 @@ class MainWindow(QMainWindow):
         
         # Bottom bar with selection info and pagination
         bottom_layout = QHBoxLayout()
-        bottom_layout.setSpacing(8)
+        bottom_layout.setSpacing(12)
         
         # Selection info
+        # Selection info
         self.selection_label = QLabel("0 items selected")
-        self.selection_label.setStyleSheet("color: #666666; padding: 4px;")
+        self.selection_label.setStyleSheet("color: #868E96; padding: 4px;")
         bottom_layout.addWidget(self.selection_label)
         
         bottom_layout.addStretch()
@@ -610,18 +726,18 @@ class MainWindow(QMainWindow):
         self.prev_page_btn.setObjectName("secondary")
         self.prev_page_btn.clicked.connect(self.prev_page)
         self.prev_page_btn.setEnabled(False)
-        self.prev_page_btn.setFixedWidth(80)
+        # self.prev_page_btn.setFixedWidth(80) <-- Removed fixed width
         bottom_layout.addWidget(self.prev_page_btn)
         
         self.page_label = QLabel("")
-        self.page_label.setStyleSheet("color: #666666; padding: 0 8px;")
+        self.page_label.setStyleSheet("color: #868E96; padding: 0 8px;")
         bottom_layout.addWidget(self.page_label)
         
         self.next_page_btn = QPushButton("Next ▶")
         self.next_page_btn.setObjectName("secondary")
         self.next_page_btn.clicked.connect(self.next_page)
         self.next_page_btn.setEnabled(False)
-        self.next_page_btn.setFixedWidth(80)
+        # self.next_page_btn.setFixedWidth(80) <-- Removed fixed width
         bottom_layout.addWidget(self.next_page_btn)
         
         content_layout.addLayout(bottom_layout)
@@ -818,7 +934,7 @@ class MainWindow(QMainWindow):
                 self.status_bar.showMessage(f"Connection '{name}' deleted")
     
     def connect_to_r2(self):
-        """Connect to R2 storage."""
+        """Connect to R2 with selected connection."""
         name = self.connection_combo.currentText()
         if not name or name == "No connections saved":
             return
@@ -827,33 +943,47 @@ class MainWindow(QMainWindow):
         if not conn:
             return
         
-        self.status_bar.showMessage("Connecting...")
+        # Show loading dialog
+        self.loading_dialog = LoadingDialog(self, "Connecting to R2...")
+        self.loading_dialog.show()
         
-        try:
-            self.r2_client = R2Client(
-                account_id=conn['account_id'],
-                access_key_id=conn['access_key_id'],
-                secret_access_key=conn['secret_access_key'],
-                bucket_name=conn['bucket_name'],
-                endpoint_url=conn.get('endpoint_url')
-            )
+        # Create client
+        self.r2_client = R2Client(
+            account_id=conn['account_id'],
+            access_key_id=conn['access_key_id'],
+            secret_access_key=conn['secret_access_key'],
+            bucket_name=conn['bucket_name'],
+            endpoint_url=conn.get('endpoint_url') # Use .get() for optional endpoint_url
+        )
+        
+        # Test connection in thread
+        self.worker = WorkerThread(self.r2_client.test_connection)
+        self.worker.finished.connect(self.on_connect_finished)
+        self.worker.start()
+    
+    def on_connect_finished(self, success, message):
+        """Handle connection result."""
+        self.loading_dialog.close()
+        
+        if success:
+            self.path_label.setText("/")
+            self.current_path = ""
+            self.path_history = []
             
-            success, message = self.r2_client.test_connection()
-            if success:
-                self.db.update_last_used(name)
-                self.enable_actions(True)
-                self.current_path = ""
-                self.path_history = []
-                self.refresh_view()
-                self.status_bar.showMessage(f"Connected to '{name}'")
-            else:
-                QMessageBox.warning(self, "Connection Failed", message)
-                self.r2_client = None
-                self.status_bar.showMessage("Connection failed")
-        except Exception as e:
-            QMessageBox.critical(self, "Error", str(e))
+            # Enable controls
+            self.enable_actions(True)
+            
+            # Update last used
+            self.db.update_last_used(self.connection_combo.currentText())
+            self.load_connections()
+            
+            self.status_bar.showMessage(f"Connected to {self.r2_client.bucket_name}")
+            self.refresh_view()
+        else:
+            QMessageBox.critical(self, "Connection Failed", message)
             self.r2_client = None
-            self.status_bar.showMessage("Connection error")
+            self.status_bar.showMessage("Connection failed")
+            self.enable_actions(False)
     
     def enable_actions(self, enabled: bool):
         """Enable or disable action buttons."""
@@ -1122,35 +1252,66 @@ class MainWindow(QMainWindow):
         menu = QMenu()
         
         # New folder action (always available)
-        new_folder_action = menu.addAction("New Folder")
-        new_folder_action.triggered.connect(self.create_folder)
+
+        # New folder action (always available, if no item selected or right-click on background)
+        if not selected:
+            new_folder_action = menu.addAction("New Folder")
+            new_folder_action.triggered.connect(self.create_folder)
+            upload_action = menu.addAction("Upload Files")
+            upload_action.triggered.connect(self.upload_files)
+            menu.addSeparator()
         
-        # Upload action
-        upload_action = menu.addAction("Upload Files")
-        upload_action.triggered.connect(self.upload_files)
+        # Actions for selected items
+        if selected:
+            download_action = QAction("Download", self)
+            download_action.triggered.connect(self.download_selected)
+            menu.addAction(download_action)
+            
+            # Copy Public URL (only for single file selection)
+            if len(selected) == 1:
+                item = selected[0]
+                data = item.data(0, Qt.ItemDataRole.UserRole)
+                if data and data['type'] == 'file':
+                    copy_url_action = QAction("Copy Public URL", self)
+                    copy_url_action.triggered.connect(lambda: self.copy_public_url(data))
+                    menu.addAction(copy_url_action)
+            
+            menu.addSeparator()
+            
+            rename_action = QAction("Rename", self)
+            rename_action.triggered.connect(self.rename_selected) # Changed to rename_selected
+            rename_action.setEnabled(len(selected) == 1) # Enable only for single selection
+            menu.addAction(rename_action)
+            
+            delete_action = QAction("Delete", self)
+            delete_action.triggered.connect(self.delete_selected)
+            menu.addAction(delete_action)
         
-        menu.addSeparator()
+        if menu.actions(): # Only show menu if there are actions
+            menu.exec(self.file_tree.viewport().mapToGlobal(position))
+    
+    def copy_public_url(self, file_data):
+        """Copy the public URL of the file to clipboard."""
+        conn_name = self.connection_combo.currentText()
+        if not conn_name:
+            return
+            
+        conn = self.db.get_connection(conn_name)
+        if not conn or not conn.get('public_domain'):
+            QMessageBox.warning(self, "No Public Domain", 
+                              "Please configure a Public Domain in the connection settings first.")
+            return
+            
+        public_domain = conn['public_domain'].rstrip('/')
+        file_key = file_data['key']
         
-        selected = self.file_tree.selectedItems()
+        # Construct URL
+        url = f"https://{public_domain}/{file_key}"
         
-        # Download action
-        download_action = menu.addAction("Download")
-        download_action.triggered.connect(self.download_selected)
-        download_action.setEnabled(len(selected) > 0)
+        clipboard = QApplication.clipboard()
+        clipboard.setText(url)
         
-        # Rename action (only for single selection)
-        rename_action = menu.addAction("Rename")
-        rename_action.triggered.connect(self.rename_selected)
-        rename_action.setEnabled(len(selected) == 1)
-        
-        menu.addSeparator()
-        
-        # Delete action
-        delete_action = menu.addAction("Delete")
-        delete_action.triggered.connect(self.delete_selected)
-        delete_action.setEnabled(len(selected) > 0)
-        
-        menu.exec(self.file_tree.mapToGlobal(position))
+        self.status_bar.showMessage("Public URL copied to clipboard")
     
     def rename_selected(self):
         """Rename the selected item."""
